@@ -56,11 +56,20 @@ var PIXEL_ID = '';
   d.querySelectorAll('form[data-wa]').forEach(function (f) {
     f.addEventListener('submit', function (e) {
       e.preventDefault();
+      var sw = html.lang === 'sw';
+      function fail(el, msg, all) {
+        el.setCustomValidity(msg); el.reportValidity();
+        [].forEach.call(all, function (x) {
+          x.addEventListener(x.type === 'checkbox' ? 'change' : 'input', function c() { el.setCustomValidity(''); x.removeEventListener(x.type === 'checkbox' ? 'change' : 'input', c); });
+        });
+      }
       var group = f.querySelectorAll('[data-oneof]');
-      if (group.length && ![].some.call(group, function (x) { return x.value.trim(); })) {
-        group[0].setCustomValidity(group[0].dataset.oneof); group[0].reportValidity();
-        group[0].addEventListener('input', function c() { group[0].setCustomValidity(''); group[0].removeEventListener('input', c); });
-        return;
+      [].forEach.call(group, function (x) { x.setCustomValidity(''); });
+      if (group.length && ![].some.call(group, function (x) { return x.value.trim(); })) { fail(group[0], group[0].dataset.oneof, group); return; }
+      var plats = f.querySelectorAll('input[name="plat"]');
+      [].forEach.call(plats, function (x) { x.setCustomValidity(''); });
+      if (plats.length && ![].some.call(plats, function (x) { return x.checked; })) {
+        fail(plats[0], sw ? 'Chagua angalau platform moja.' : 'Pick at least one platform.', plats); return;
       }
       var lines = [f.dataset.intro, ''];
       var seen = {};
@@ -83,10 +92,26 @@ var PIXEL_ID = '';
 
   /* ---------- mobile menu ---------- */
   var burger = d.querySelector('.burger'), mnav = d.querySelector('.mnav');
-  if (burger && mnav) burger.addEventListener('click', function () {
-    var open = mnav.classList.toggle('open');
+  function menu(open) {
+    mnav.classList.toggle('open', open);
     burger.setAttribute('aria-expanded', open);
     d.body.style.overflow = open ? 'hidden' : '';
+  }
+  if (burger && mnav) {
+    burger.addEventListener('click', function () { menu(!mnav.classList.contains('open')); });
+    d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && mnav.classList.contains('open')) { menu(false); burger.focus(); } });
+    var here = location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
+    mnav.querySelectorAll('a[href]').forEach(function (a) {
+      var h = a.getAttribute('href').replace(/\/$/, '') || '/';
+      if (h === here || (here === '/sw' && h === '/sw')) { a.classList.add('on'); a.setAttribute('aria-current', 'page'); }
+    });
+  }
+  d.querySelectorAll('.dd > button').forEach(function (b) {
+    var dd = b.parentNode;
+    b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-haspopup', 'true');
+    function set() { b.setAttribute('aria-expanded', dd.matches(':hover,:focus-within')); }
+    dd.addEventListener('mouseenter', set); dd.addEventListener('mouseleave', set);
+    dd.addEventListener('focusin', set); dd.addEventListener('focusout', function () { setTimeout(set, 0); });
   });
 
   /* ---------- reveal + counters ---------- */
@@ -138,6 +163,15 @@ var PIXEL_ID = '';
     if ('IntersectionObserver' in window) new IntersectionObserver(function (es) {
       hh.classList.toggle('paused', !es[0].isIntersecting);
     }).observe(hh);
+  }
+
+  /* ---------- mobile bar: appear after the first screen ---------- */
+  var bar = d.querySelector('.mbar');
+  if (bar) {
+    var tick = 0;
+    function sb() { tick = 0; bar.classList.toggle('show', window.scrollY > window.innerHeight * 0.45); }
+    window.addEventListener('scroll', function () { if (!tick) { tick = 1; requestAnimationFrame(sb); } }, { passive: true });
+    window.addEventListener('load', sb);
   }
 
   var y = d.getElementById('yr'); if (y) y.textContent = new Date().getFullYear();
